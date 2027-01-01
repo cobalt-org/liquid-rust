@@ -86,6 +86,10 @@ impl<P: super::Runtime, O: ObjectView> super::Runtime for StackFrame<P, O> {
         self.parent.get_index(name)
     }
 
+    fn globals(&self) -> &dyn ObjectView {
+        self.parent.globals()
+    }
+
     fn registers(&self) -> &super::Registers {
         self.parent.registers()
     }
@@ -163,6 +167,10 @@ impl<P: super::Runtime> super::Runtime for GlobalFrame<P> {
         self.parent.get_index(name)
     }
 
+    fn globals(&self) -> &dyn ObjectView {
+        self.parent.globals()
+    }
+
     fn registers(&self) -> &super::Registers {
         self.parent.registers()
     }
@@ -236,6 +244,10 @@ impl<P: super::Runtime> super::Runtime for IndexFrame<P> {
 
     fn get_index<'a>(&'a self, name: &str) -> Option<ValueCow<'a>> {
         self.data.borrow().get(name).map(|v| v.to_value().into())
+    }
+
+    fn globals(&self) -> &dyn ObjectView {
+        self.parent.globals()
     }
 
     fn registers(&self) -> &super::Registers {
@@ -322,6 +334,10 @@ impl<P: super::Runtime, O: ObjectView> super::Runtime for SandboxedStackFrame<P,
 
     fn get_index<'a>(&'a self, name: &str) -> Option<ValueCow<'a>> {
         self.parent.get_index(name)
+    }
+
+    fn globals(&self) -> &dyn ObjectView {
+        self.parent.globals()
     }
 
     fn registers(&self) -> &super::Registers {
@@ -413,5 +429,21 @@ mod tests {
         // Testing that the roots are not copied from the parent
         assert!(!roots.contains("a"));
         assert!(roots.contains("b"));
+    }
+
+    #[test]
+    fn test_globals_exclude_assigned() {
+        let globals = {
+            let mut o = Object::new();
+            o.insert("a".into(), Value::Scalar(1i64.into()));
+            o
+        };
+        let runtime = RuntimeBuilder::new().set_globals(&globals).build();
+        runtime.set_global("b".into(), Value::Scalar(2i64.into()));
+        assert!(runtime.globals().contains_key("a"));
+        assert!(!runtime.globals().contains_key("b"));
+        let sandboxed = SandboxedStackFrame::new(&runtime, Object::new());
+        assert!(sandboxed.globals().contains_key("a"));
+        assert!(!sandboxed.globals().contains_key("b"));
     }
 }

@@ -81,6 +81,56 @@ fn test_render_does_not_inherit_variable_with_same_name_as_snippet() {
 }
 
 #[test]
+fn test_render_inherits_global_variables() {
+    assert_template_result!(
+        "global value",
+        "{% render 'snippet' %}",
+        o!({ "outer": "global value" }),
+        liquid(o!({ "snippet": "{{ outer }}" })),
+    );
+}
+
+#[test]
+fn test_render_global_variable_is_not_shadowed_by_parent_assign() {
+    assert_template_result!(
+        "global value",
+        "{% assign outer = 'assigned' %}{% render 'snippet' %}",
+        o!({ "outer": "global value" }),
+        liquid(o!({ "snippet": "{{ outer }}" })),
+    );
+}
+
+#[test]
+fn test_render_named_argument_overrides_global_variable() {
+    assert_template_result!(
+        "argument",
+        "{% render 'snippet', outer: 'argument' %}",
+        o!({ "outer": "global value" }),
+        liquid(o!({ "snippet": "{{ outer }}" })),
+    );
+}
+
+#[test]
+fn test_render_tag_for_keeps_global_variables() {
+    assert_template_result!(
+        "g1 g2 ",
+        "{% render 'snippet' for items as item %}",
+        o!({ "outer": "g", "items": [1, 2] }),
+        liquid(o!({ "snippet": "{{ outer }}{{ item }} " })),
+    );
+}
+
+#[test]
+fn test_nested_render_keeps_global_variables() {
+    assert_template_result!(
+        "global value",
+        "{% render 'one' %}",
+        o!({ "outer": "global value" }),
+        liquid(o!({ "one": "{% render 'two' %}", "two": "{{ outer }}" })),
+    );
+}
+
+#[test]
 fn test_render_does_not_mutate_parent_scope() {
     assert_template_result!(
         "",

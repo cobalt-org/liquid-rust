@@ -36,6 +36,12 @@ pub trait Runtime {
 
     /// Unnamed state for plugins during rendering
     fn registers(&self) -> &Registers;
+
+    /// Variables supplied by the application via [`RuntimeBuilder::set_globals`],
+    /// without anything set during rendering (`assign`, `capture`, loop variables).
+    fn globals(&self) -> &dyn ObjectView {
+        &NullObject
+    }
 }
 
 impl<R: Runtime + ?Sized> Runtime for &R {
@@ -78,6 +84,10 @@ impl<R: Runtime + ?Sized> Runtime for &R {
     fn registers(&self) -> &super::Registers {
         <R as Runtime>::registers(self)
     }
+
+    fn globals(&self) -> &dyn ObjectView {
+        <R as Runtime>::globals(self)
+    }
 }
 
 /// Create processing runtime for a template.
@@ -116,6 +126,7 @@ impl<'c, 'g: 'c, 'p: 'c> RuntimeBuilder<'g, 'p> {
         let partials = self.partials.unwrap_or(&NullPartials);
         let runtime = RuntimeCore {
             partials,
+            globals: self.globals.unwrap_or(&NullObject),
             ..Default::default()
         };
         let runtime = super::IndexFrame::new(runtime);
@@ -206,6 +217,7 @@ impl Default for RuntimeBuilder<'static, 'static> {
 /// Processing runtime for a template.
 pub struct RuntimeCore<'g> {
     partials: &'g dyn PartialStore,
+    globals: &'g dyn ObjectView,
 
     registers: Registers,
 }
@@ -268,12 +280,17 @@ impl Runtime for RuntimeCore<'_> {
     fn registers(&self) -> &Registers {
         &self.registers
     }
+
+    fn globals(&self) -> &dyn ObjectView {
+        self.globals
+    }
 }
 
 impl Default for RuntimeCore<'_> {
     fn default() -> Self {
         Self {
             partials: &NullPartials,
+            globals: &NullObject,
             registers: Default::default(),
         }
     }

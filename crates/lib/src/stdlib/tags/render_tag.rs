@@ -160,6 +160,12 @@ impl Renderable for Render {
         }
         let name = value.to_kstr().into_owned();
 
+        let globals: Vec<(KString, &dyn ValueView)> = runtime
+            .globals()
+            .iter()
+            .map(|(k, v)| (KString::from_ref(k.as_str()), v))
+            .collect();
+
         if let Some((range, var_name)) = &self.for_ {
             let range = range
                 .evaluate(runtime)
@@ -172,6 +178,9 @@ impl Renderable for Render {
                     let forloop = ForloopObject::new(i, len);
 
                     let mut root = std::collections::HashMap::new();
+                    for (id, val) in &globals {
+                        root.insert(id.as_ref(), liquid_core::ValueCow::Borrowed(*val));
+                    }
                     for (id, val) in &self.vars {
                         let value = val
                             .try_evaluate(runtime)
@@ -209,6 +218,9 @@ impl Renderable for Render {
             }
         } else {
             let mut root = std::collections::HashMap::new();
+            for (id, val) in &globals {
+                root.insert(id.as_ref(), liquid_core::ValueCow::Borrowed(*val));
+            }
             for (id, val) in &self.vars {
                 let value = val
                     .try_evaluate(runtime)
